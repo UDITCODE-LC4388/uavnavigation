@@ -1,0 +1,4 @@
+field_type,algorithm,expansions,path_length,hazard_exposure,time_ms,success_rate
+continuous,DRL,190.40±22.77,218.59±25.78,0.00±0.01,2.97±0.35,100.0%
+bimodal,DRL,195.73±42.39,225.35±51.66,0.00±0.00,3.04±0.63,96.7%
+mixed,DRL,190.43±22.88,218.72±25.97,0.03±0.11,2.94±0.35,100.0%
