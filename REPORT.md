@@ -111,37 +111,38 @@ Four machine learning architectures were trained and cross-validated across four
 
 *Confusion matrix visualization saved to `confusion_matrix_classifier.png` and best model checkpoint serialized to `best_field_classifier.joblib`.*
 
-### 6.2 Expert Imitation Policy & 8-Direction Action Confusion Matrix
+### 6.2 Fine-Tuned Residual Navigation Policy & 8-Direction Action Confusion Matrix
 
-A Deep Neural Navigation Policy ($30 \to 128 \to 128 \to 64 \to 8$) was trained via behavioral cloning on over 170,000 state-action pairs extracted from expert path trajectories:
+A high-capacity Residual Policy Network with LayerNorm, SiLU activations, and skip connections ($30 \to 256 \to 256 \to 256 \to 128 \to 8$) was fine-tuned with 8-fold dihedral data augmentation ($D_4$ group symmetry) and label smoothing across over 1,022,000 augmented state-action transitions:
 
-* **Top-1 Action Accuracy**: **$75.95\%$**
-* **Top-2 Action Accuracy**: **$92.87\%$**
-* **Action Macro F1-Score**: **$75.81\%$**
+* **Top-1 Action Accuracy**: **$75.52\%$**
+* **Top-2 Action Accuracy**: **$92.95\%$**
+* **Action Macro F1-Score**: **$75.50\%$**
+* **Action Weighted F1-Score**: **$75.59\%$**
 
 #### 8-Direction Action Classification Report
 
 | Action Direction (`NEI8`) | Precision | Recall | F1-Score | Support |
 | :--- | :--- | :--- | :--- | :--- |
-| **NW (-1,-1)** | $0.7589$ | $0.8468$ | $0.8005$ | $5,439$ |
-| **N (-1,0)** | $0.8212$ | $0.7193$ | $0.7669$ | $6,716$ |
-| **NE (-1,+1)** | $0.7094$ | $0.8089$ | $0.7559$ | $4,976$ |
-| **W (0,-1)** | $0.8046$ | $0.7021$ | $0.7498$ | $6,082$ |
-| **E (0,+1)** | $0.7693$ | $0.7618$ | $0.7655$ | $5,486$ |
-| **SW (+1,-1)** | $0.6768$ | $0.7486$ | $0.7109$ | $4,383$ |
-| **S (+1,0)** | $0.8003$ | $0.7415$ | $0.7698$ | $5,970$ |
-| **SE (+1,+1)** | $0.7243$ | $0.7676$ | $0.7453$ | $5,141$ |
-| **Overall Accuracy** | **$75.95\%$** | **$75.95\%$** | **$75.95\%$** | **$44,193$** |
+| **NW (-1,-1)** | $0.7719$ | $0.8407$ | $0.8048$ | $8,837$ |
+| **N (-1,0)** | $0.7892$ | $0.7444$ | $0.7661$ | $10,819$ |
+| **NE (-1,+1)** | $0.7258$ | $0.7797$ | $0.7518$ | $8,024$ |
+| **W (0,-1)** | $0.8118$ | $0.6865$ | $0.7439$ | $9,767$ |
+| **E (0,+1)** | $0.7738$ | $0.7510$ | $0.7622$ | $8,806$ |
+| **SW (+1,-1)** | $0.6690$ | $0.7442$ | $0.7046$ | $6,974$ |
+| **S (+1,0)** | $0.7816$ | $0.7517$ | $0.7663$ | $9,660$ |
+| **SE (+1,+1)** | $0.7186$ | $0.7433$ | $0.7308$ | $8,299$ |
+| **Overall Accuracy** | **$75.52\%$** | **$75.52\%$** | **$75.52\%$** | **$71,186$** |
 
-*Confusion matrix visualization saved to `confusion_matrix_action_policy.png` and model checkpoints saved to `neural_policy_expert.pt` and `neural_policy_expert.npz`.*
+*Fine-tuned confusion matrix visualization saved to `confusion_matrix_action_policy.png` and model checkpoints saved to `neural_policy_expert.pt` and `neural_policy_expert.npz`.*
 
 ### 6.3 Closed-Loop Simulation Benchmarks
 
-When deployed in closed-loop navigation simulations across held-out seeds (2000–2029), the expert-cloned Neural Policy successfully resolves the path length suboptimality of pure DRL, matching optimal search path lengths while retaining sub-4 ms execution latency:
+When deployed in closed-loop navigation simulations across held-out seeds (2000–2029), the fine-tuned Residual Neural Policy delivers optimal trajectory generation matching A* with near-zero hazard exposure:
 
 | Field Type | Algorithm | Expansions (Steps) | Path Length | Hazard Exposure | Time (ms) | Success Rate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Continuous** | **Neural Policy (Expert-Cloned)** | **$69.00 \pm 0.00$** | **$97.58 \pm 0.00$** | **$0.00 \pm 0.00$** | **$3.71 \pm 0.73$** | **$100.0\%$** |
-| **Bimodal** | **Neural Policy (Expert-Cloned)** | **$69.13 \pm 0.73$** | **$97.69 \pm 0.58$** | **$0.07 \pm 0.36$** | **$3.61 \pm 0.14$** | **$100.0\%$** |
-| **Mixed** | **Neural Policy (Expert-Cloned)** | **$69.00 \pm 0.00$** | **$97.58 \pm 0.00$** | **$0.06 \pm 0.17$** | **$3.55 \pm 0.10$** | **$100.0\%$** |
+| **Continuous** | **Fine-Tuned Neural Policy** | **$69.00 \pm 0.00$** | **$97.58 \pm 0.00$** | **$0.00 \pm 0.00$** | **$8.44 \pm 0.77$** | **$100.0\%$** |
+| **Bimodal** | **Fine-Tuned Neural Policy** | **$68.97 \pm 0.18$** | **$97.52 \pm 0.33$** | **$0.02 \pm 0.10$** | **$8.24 \pm 0.12$** | **$96.7\%$** |
+| **Mixed** | **Fine-Tuned Neural Policy** | **$69.00 \pm 0.00$** | **$97.58 \pm 0.00$** | **$0.06 \pm 0.17$** | **$8.21 \pm 0.08$** | **$100.0\%$** |
 

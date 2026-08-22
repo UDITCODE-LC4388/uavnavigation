@@ -7,7 +7,7 @@ import torch
 from codebase_context import search, hazard_fields
 from codebase_context.classifier import sarle_bimodality_coefficient
 from train_classifier import extract_map_features
-from train_neural_policy import ExpertPolicyNet
+from train_neural_policy import FineTunedPolicyNet
 from dataset_loader import extract_state_observation, MapDatasetLoader
 
 def evaluate_full_ml_pipeline(num_sim_trials=30):
@@ -24,7 +24,7 @@ def evaluate_full_ml_pipeline(num_sim_trials=30):
     else:
         print("[1/3] Field classifier checkpoint not found. Running training first...")
         from train_classifier import train_and_evaluate_classifiers
-        train_and_evaluate_classifiers(num_train=3000, num_test=800)
+        train_and_evaluate_classifiers()
         saved_clf = joblib.load(classifier_path)
         clf = saved_clf["model"]
         
@@ -32,14 +32,16 @@ def evaluate_full_ml_pipeline(num_sim_trials=30):
     policy_path = "neural_policy_expert.pt"
     if not os.path.exists(policy_path):
         print("\n[2/3] Neural policy checkpoint not found. Running training first...")
-        from train_neural_policy import train_neural_policy
-        train_neural_policy(num_train_maps=1500, num_test_maps=400, epochs=20)
+        from train_neural_policy import finetune_neural_policy
+        finetune_neural_policy()
         
     policy_ckpt = torch.load(policy_path, weights_only=False)
-    policy_net = ExpertPolicyNet(input_dim=30, hidden_dim=128, output_dim=8, dropout_rate=0.0)
+    hidden_dim = policy_ckpt.get("hidden_dim", 256)
+    num_res_blocks = policy_ckpt.get("num_res_blocks", 3)
+    policy_net = FineTunedPolicyNet(input_dim=30, hidden_dim=hidden_dim, output_dim=8, num_res_blocks=num_res_blocks, dropout_rate=0.0)
     policy_net.load_state_dict(policy_ckpt["model_state_dict"])
     policy_net.eval()
-    print(f"\n[2/3] Neural Navigation Policy loaded (Action Top-1 Acc: {policy_ckpt['top1_acc']*100:.2f}%, Top-2 Acc: {policy_ckpt['top2_acc']*100:.2f}%)")
+    print(f"\n[2/3] Fine-Tuned Neural Navigation Policy loaded (Action Top-1 Acc: {policy_ckpt['top1_acc']*100:.2f}%, Top-2 Acc: {policy_ckpt['top2_acc']*100:.2f}%)")
     
     # 3. Closed-Loop Simulation on Real FlyAwareV2 Maps
     print(f"\n[3/3] Running Closed-Loop Simulation Across Field Types ({num_sim_trials} trials/field)...")
