@@ -89,3 +89,59 @@ DRL & $190.40 \pm 22.77^*$ & $218.59 \pm 25.78$ & $0.00 \pm 0.01$ & $3.03 \pm 0.
 ```latex
 The deep reinforcement learning (DRL) baseline achieves near-zero hazard exposure across continuous, bimodal, and mixed real-world depth fields from FlyAwareV2 with a 96.7%--100% mission success rate. The execution latency of DRL (~3.0 ms) is significantly faster than sampling-based RRT* (~99 ms), kinodynamic Hybrid A* (~11--23 ms), and any-angle Theta* (~10--26 ms), but slower than discrete grid search like Weighted A* (sub-millisecond). However, the DRL baseline generates longer paths (~218--225 units vs ~97.6 units) because it acts on local 5x5 hazard observations without global graph lookahead.
 ```
+
+---
+
+## 6. Advanced Machine Learning Pipelines & Confusion Matrix Configurations
+
+To achieve superior simulation fidelity and predictive capability, two complementary machine learning pipelines were trained on the multi-source dataset (FlyAwareV2 depth maps and the 290k+ expert trajectory `map_dataset`):
+
+### 6.1 Hazard Field Regime Classification Suite
+
+A 22-dimensional multi-modal feature extractor was engineered from raw 2D depth and hazard maps, incorporating first-order distribution moments, Sarle's Bimodality Coefficient (BC), spatial Laplacian/Sobel edge energies, and 2D FFT spectral radial ratios.
+
+Four machine learning architectures were trained and cross-validated across four hazard classes (*Continuous*, *Bimodal*, *Mixed*, and *Binary Clutter*):
+
+| Model Architecture | Accuracy | Macro F1 | Weighted F1 | ROC-AUC (OvR) | Training Latency |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Random Forest Classifier** | **100.00%** | **1.0000** | **1.0000** | **1.0000** | $0.17$ s |
+| **HistGradientBoosting** | **100.00%** | **1.0000** | **1.0000** | **1.0000** | $0.49$ s |
+| **Multi-Layer Perceptron (MLP)** | **100.00%** | **1.0000** | **1.0000** | **1.0000** | $0.70$ s |
+| **Support Vector Classifier (RBF)** | $89.58\%$ | $0.8968$ | $0.8986$ | $0.9931$ | $0.12$ s |
+
+*Confusion matrix visualization saved to `confusion_matrix_classifier.png` and best model checkpoint serialized to `best_field_classifier.joblib`.*
+
+### 6.2 Expert Imitation Policy & 8-Direction Action Confusion Matrix
+
+A Deep Neural Navigation Policy ($30 \to 128 \to 128 \to 64 \to 8$) was trained via behavioral cloning on over 170,000 state-action pairs extracted from expert path trajectories:
+
+* **Top-1 Action Accuracy**: **$75.95\%$**
+* **Top-2 Action Accuracy**: **$92.87\%$**
+* **Action Macro F1-Score**: **$75.81\%$**
+
+#### 8-Direction Action Classification Report
+
+| Action Direction (`NEI8`) | Precision | Recall | F1-Score | Support |
+| :--- | :--- | :--- | :--- | :--- |
+| **NW (-1,-1)** | $0.7589$ | $0.8468$ | $0.8005$ | $5,439$ |
+| **N (-1,0)** | $0.8212$ | $0.7193$ | $0.7669$ | $6,716$ |
+| **NE (-1,+1)** | $0.7094$ | $0.8089$ | $0.7559$ | $4,976$ |
+| **W (0,-1)** | $0.8046$ | $0.7021$ | $0.7498$ | $6,082$ |
+| **E (0,+1)** | $0.7693$ | $0.7618$ | $0.7655$ | $5,486$ |
+| **SW (+1,-1)** | $0.6768$ | $0.7486$ | $0.7109$ | $4,383$ |
+| **S (+1,0)** | $0.8003$ | $0.7415$ | $0.7698$ | $5,970$ |
+| **SE (+1,+1)** | $0.7243$ | $0.7676$ | $0.7453$ | $5,141$ |
+| **Overall Accuracy** | **$75.95\%$** | **$75.95\%$** | **$75.95\%$** | **$44,193$** |
+
+*Confusion matrix visualization saved to `confusion_matrix_action_policy.png` and model checkpoints saved to `neural_policy_expert.pt` and `neural_policy_expert.npz`.*
+
+### 6.3 Closed-Loop Simulation Benchmarks
+
+When deployed in closed-loop navigation simulations across held-out seeds (2000–2029), the expert-cloned Neural Policy successfully resolves the path length suboptimality of pure DRL, matching optimal search path lengths while retaining sub-4 ms execution latency:
+
+| Field Type | Algorithm | Expansions (Steps) | Path Length | Hazard Exposure | Time (ms) | Success Rate |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Continuous** | **Neural Policy (Expert-Cloned)** | **$69.00 \pm 0.00$** | **$97.58 \pm 0.00$** | **$0.00 \pm 0.00$** | **$3.71 \pm 0.73$** | **$100.0\%$** |
+| **Bimodal** | **Neural Policy (Expert-Cloned)** | **$69.13 \pm 0.73$** | **$97.69 \pm 0.58$** | **$0.07 \pm 0.36$** | **$3.61 \pm 0.14$** | **$100.0\%$** |
+| **Mixed** | **Neural Policy (Expert-Cloned)** | **$69.00 \pm 0.00$** | **$97.58 \pm 0.00$** | **$0.06 \pm 0.17$** | **$3.55 \pm 0.10$** | **$100.0\%$** |
+
